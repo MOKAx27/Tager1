@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📦 متجري</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      direction: rtl;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { text-align: center; }
+    form {
+      background: #fff;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    form input, form textarea, form button {
+      display: block;
+      width: 100%;
+      margin: 8px 0;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+    form button { background: #28a745; color: #fff; cursor: pointer; }
+    .search-box { text-align: center; margin: 20px 0; }
+    .search-box input { width: 80%; padding: 10px; border-radius: 8px; border: 1px solid #ddd; }
+    .product {
+      background: #fff;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      cursor: pointer;
+    }
+    .product img, .product video {
+      max-width: 100%;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    .actions { margin-top: 15px; }
+    .actions button {
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-right: 5px;
+    }
+    .edit { background: #007bff; color: white; }
+    .delete { background: #dc3545; color: white; }
+  </style>
+</head>
+<body>
+  <h1>📦 إدارة المنتجات</h1>
+
+  <form id="productForm">
+    <input type="text" id="name" placeholder="اسم المنتج" required>
+    <input type="number" id="price" placeholder="السعر" required>
+    <input type="text" id="location" placeholder="مكان المنتج" required>
+    <textarea id="description" placeholder="وصف المنتج"></textarea>
+    <label>📷 صورة المنتج:</label>
+    <input type="file" id="image" accept="image/*" capture="environment">
+    <label>🎥 فيديو المنتج:</label>
+    <input type="file" id="video" accept="video/*" capture="environment">
+    <button type="submit">➕ إضافة المنتج</button>
+  </form>
+
+  <div class="search-box">
+    <input type="text" id="search" placeholder="🔍 ابحث عن المنتج بالاسم...">
+  </div>
+
+  <div id="products"></div>
+
+  <script>
+    const form = document.getElementById("productForm");
+    const productsDiv = document.getElementById("products");
+    const searchBox = document.getElementById("search");
+
+    let products = JSON.parse(localStorage.getItem("products")) || [];
+
+    function saveProducts() {
+      localStorage.setItem("products", JSON.stringify(products));
+    }
+
+    function renderProducts(filter = "") {
+      productsDiv.innerHTML = "";
+      products
+        .filter(p => p.name.includes(filter))
+        .forEach((product, index) => {
+          const div = document.createElement("div");
+          div.className = "product";
+          div.innerHTML = `
+            <h3>${product.name}</h3>
+            <p>💰 السعر: ${product.price} جنيه</p>
+            <p>📍 المكان: ${product.location}</p>
+            <p>${product.description}</p>
+            ${product.image ? `<img src="${product.image}" alt="صورة المنتج">` : ""}
+            ${product.video ? `<video controls src="${product.video}"></video>` : ""}
+            <div class="actions">
+              <button class="edit" onclick="editProduct(${index})">✏️ تعديل</button>
+              <button class="delete" onclick="deleteProduct(${index})">🗑 حذف</button>
+            </div>
+          `;
+          div.onclick = (e) => {
+            if (!e.target.classList.contains("edit") && !e.target.classList.contains("delete")) {
+              viewProduct(index);
+            }
+          };
+          productsDiv.appendChild(div);
+        });
+    }
+
+    form.onsubmit = (e) => {
+      e.preventDefault();
+
+      const readerImage = new FileReader();
+      const readerVideo = new FileReader();
+
+      let newProduct = {
+        name: form.name.value,
+        price: form.price.value,
+        location: form.location.value,
+        description: form.description.value,
+        image: "",
+        video: ""
+      };
+
+      if (form.image.files[0]) {
+        readerImage.readAsDataURL(form.image.files[0]);
+        readerImage.onload = () => {
+          newProduct.image = readerImage.result;
+          if (form.video.files[0]) {
+            readerVideo.readAsDataURL(form.video.files[0]);
+            readerVideo.onload = () => {
+              newProduct.video = readerVideo.result;
+              products.push(newProduct);
+              saveProducts();
+              renderProducts();
+              form.reset();
+            };
+          } else {
+            products.push(newProduct);
+            saveProducts();
+            renderProducts();
+            form.reset();
+          }
+        };
+      } else if (form.video.files[0]) {
+        readerVideo.readAsDataURL(form.video.files[0]);
+        readerVideo.onload = () => {
+          newProduct.video = readerVideo.result;
+          products.push(newProduct);
+          saveProducts();
+          renderProducts();
+          form.reset();
+        };
+      } else {
+        products.push(newProduct);
+        saveProducts();
+        renderProducts();
+        form.reset();
+      }
+    };
+
+    function deleteProduct(index) {
+      products.splice(index, 1);
+      saveProducts();
+      renderProducts();
+    }
+
+    function editProduct(index) {
+      const product = products[index];
+      form.name.value = product.name;
+      form.price.value = product.price;
+      form.location.value = product.location;
+      form.description.value = product.description;
+      deleteProduct(index);
+    }
+
+    function viewProduct(index) {
+      const product = products[index];
+      const newWindow = window.open("", "_blank");
+      newWindow.document.write(`
+        <h1>${product.name}</h1>
+        <p>💰 السعر: ${product.price} جنيه</p>
+        <p>📍 المكان: ${product.location}</p>
+        <p>${product.description}</p>
+        ${product.image ? `<img src="${product.image}" style="max-width:100%;">` : ""}
+        ${product.video ? `<video controls src="${product.video}" style="max-width:100%;"></video>` : ""}
+      `);
+    }
+
+    searchBox.oninput = () => {
+      renderProducts(searchBox.value);
+    };
+
+    renderProducts();
+  </script>
+</body>
+</html>
